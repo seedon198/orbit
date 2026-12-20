@@ -1,0 +1,22 @@
+name: Improvement
+description: Propose a change to the viewer, data handling or documentation.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Which task is difficult today?
+      description: Describe a concrete example without private locations or credentials.
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: What would a successful change look like?
+      description: Suggest a way to check the result using the NASA replay or mocked data.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: What workaround have you tried?

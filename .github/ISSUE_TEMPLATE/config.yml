@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a vulnerability privately
+    url: https://github.com/seedon198/orbit/security/advisories/new
+    about: Keep security details and credentials out of public threads.
+  - name: Ask a question
+    url: https://github.com/seedon198/orbit/discussions
+    about: Get help with setup, source selection or interpreting scenes.

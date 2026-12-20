@@ -1,0 +1,38 @@
+name: Bug report
+description: Report a reproducible viewer, setup or API problem.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Use demo data or public locations. Omit API keys, private geometry, accounts and raw logs. Report vulnerabilities privately.
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Where did it happen?
+      options:
+        - Local Planet search
+        - Local replay
+        - GitHub Pages replay
+        - Installation or tests
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Version, OS, browser and Python version if applicable
+      placeholder: 1.1.0, Linux, Firefox, Python 3.13
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: How can we reproduce this?
+      description: Include the tool, source, filters or demo dates you used.
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: What did you expect, and what happened instead?
+    validations:
+      required: true

@@ -1,162 +1,61 @@
+<h1 align="center">
+  <img src="docs/brand/orbit.svg" width="100%" alt="Orbit by HexGuard Security">
+</h1>
+
 <p align="center">
-  <img src="docs/logo.png" width="120" alt="orbit logo" />
+  <a href="https://seedon198.github.io/orbit/"><b>Try the replay</b></a> &nbsp; · &nbsp;
+  <a href="docs/README.md">Documentation</a> &nbsp; · &nbsp;
+  <a href="docs/gallery.md">Screenshots</a> &nbsp; · &nbsp;
+  <a href="docs/api.md">Local API</a> &nbsp; · &nbsp;
+  <a href="https://github.com/seedon198/orbit/releases">Releases</a> &nbsp; · &nbsp;
+  <a href="https://github.com/seedon198/orbit/discussions">Discussions</a> &nbsp; · &nbsp;
+  <a href="SECURITY.md">Security</a>
 </p>
 
-<h1 align="center">orbit</h1>
+Orbit is a local satellite imagery viewer from HexGuard Security. Draw an area on a map, search Planet’s catalog, and play acquisitions in date order. Select a different scene from the same day or fade the imagery over the basemap to check what changed.
 
-<p align="center">OSINT satellite imagery tool - search, filter, and replay Planet imagery for geospatial intelligence and ground truth verification.</p>
+[![Orbit showing the Aral Sea in August 2018 with ten Terra MODIS observations on the timeline](docs/screenshots/replay.png)](https://seedon198.github.io/orbit/)
 
-![Overview](docs/screenshots/island-high-detail.png)
+**Watch a shoreline move.** [Open the Aral Sea replay](https://seedon198.github.io/orbit/) and press **Play**. Compare the eastern basin in 2000, 2014 and 2018. The yellow line marks the approximate 1960 shoreline. The ten images come from [NASA Earth Observatory](https://science.nasa.gov/earth/earth-observatory/world-of-change/aral-sea/). You can try the viewer without a Planet account.
 
----
+## Run Orbit locally
 
-## What it does
+Use Python 3.11–3.14 and a modern browser. On macOS or Linux, run the following in a terminal.
 
-Orbit is a local web app that lets you:
-
-- **Select any area of interest** on a Leaflet map using polygon, rectangle, circle, or point+radius tools
-- **Search Planet's imagery archive** across multiple sources (SkySat, PlanetScope, Sentinel-2, Landsat)
-- **View and compare results** sorted by recency and resolution in a floating panel with thumbnails
-- **Replay imagery over time** using a timeline slider with per-date dot markers, play/pause, speed control, and a calendar picker
-
-Designed for OSINT, geospatial intelligence, ground truth verification, and change detection workflows. Runs entirely locally - no data leaves your machine except the API queries to Planet.
-
----
-
-## Screenshots
-
-### AOI selection - Persian Gulf / Strait of Hormuz
-![AOI Selection](docs/screenshots/overview-aoi-selection.png)
-
-### Drawing a search area over the Oman coast
-![Drawing AOI](docs/screenshots/drawing-aoi-oman-coast.png)
-
-### Ship detection - zoomed satellite imagery
-![Ship Detection](docs/screenshots/ship-detection-zoomed.png)
-*PlanetScope imagery zoomed in to detect a vessel at sea*
-
-### Satellite tile overlay - Boracay, Philipines
-![Tile Overlay Papua](docs/screenshots/tile-overlay-papua.png)
-
-### Island overview with imagery loaded
-![Island Overview](docs/screenshots/island-satellite-overview.png)
-
-### High-detail island imagery with results panel
-![Island Detail](docs/screenshots/island-high-detail.png)
-
----
-
-## Getting a Planet API key
-
-1. Go to [planet.com](https://www.planet.com) and create a free account
-2. Navigate to **Account Settings → API Keys**
-3. Copy your API key
-4. Check your subscription tier - free accounts include access to **PlanetScope (PSScene)** imagery; SkySat requires a paid subscription
-
-> **Tip:** Planet offers a [free Education & Research program](https://www.planet.com/markets/education-and-research/) with expanded data access for qualifying users.
-
----
-
-## Setup
-
-### Requirements
-
-- Python 3.9+
-- A [Planet](https://www.planet.com) account with an API key
-
-### Install
-
-```bash
+```sh
 git clone https://github.com/seedon198/orbit.git
 cd orbit
-
-# Create and activate a virtual environment
-python -m venv venv
-source venv/bin/activate      # macOS/Linux
-# venv\Scripts\activate       # Windows
-
-# Install dependencies
-pip install -r requirements.txt
-```
-
-### Configure
-
-```bash
-cp .env.example .env
-```
-
-Open `.env` and replace the placeholder with your Planet API key:
-
-```
-PLANET_API_KEY=your_planet_api_key_here
-```
-
-### Run
-
-```bash
-source venv/bin/activate
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
 python app.py
 ```
 
-Open **http://localhost:5000** in your browser.
+Open the [local replay](http://127.0.0.1:5000/?demo=1). All demo assets ship with the checkout. See [installation](docs/README.md#installation) for Windows and alternate ports.
 
----
+### Search Planet
 
-## Usage
+1. Stop Orbit with **Ctrl+C**. Copy `.env.example` to `.env`, set `PLANET_API_KEY` to your [Planet API key](https://docs.planet.com/develop/authentication/), and restart with `python app.py`.
+2. Open [Planet search](http://127.0.0.1:5000/). Zoom in, select the rectangle tool, and drag across a small area. You can also draw a polygon or circle, or place a point and enter a radius.
+3. Choose sources, dates and a cloud limit. Select **Search**. Orbit opens the newest acquisition day. Click a card to inspect a specific scene.
+4. Focus the timeline and use **←** and **→** to move between days. Adjust opacity to compare the overlay with the map.
 
-1. **Draw an AOI** - use the toolbar in the top bar to draw a polygon, rectangle, circle, or drop a point with a radius
-2. **Set filters** - choose image sources, date range, and max cloud cover
-3. **Click Search** - results appear in the floating panel on the right
-4. **Click a result card** - loads the image as a tile overlay on the map
-5. **Use the timeline** - scrub through dates, hit play to replay imagery over time, or use the calendar to jump to a specific date
+[![A rectangle drawn near the French Riviera on the Planet search screen](docs/screenshots/live.png)](docs/gallery.md)
 
----
+*Area selection near Cannes. Basemap © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright).*
 
-## Image sources
+## What the timeline shows
 
-| Source | Resolution | Notes |
-|--------|-----------|-------|
-| SkySat-Collect | ~0.5m | Highest resolution; requires paid subscription |
-| PSScene | ~3m | Daily global coverage; available on free tier |
-| Sentinel-2 | 10m | Free, ESA Copernicus program |
-| Landsat 8 | 30m | Free, deep historical archive |
+Each dot represents one UTC day with imagery. Days are equally spaced even when acquisitions are months apart. For multiple scenes on one day, Orbit prefers the higher-priority source, then lower reported cloud cover, then the latest acquisition. [Read the selection rules](docs/README.md#reading-results).
 
----
+Orbit requests up to **250 recent scenes per source**. A warning tells you when more pages exist or a source fails. Account permissions determine which previews and tiles you can see. Orbit displays visual previews for inspection. It does not measure change or download full-resolution analytical products.
 
-## Architecture
+## Where data goes
 
-```
-orbit/
-├── app.py              # Flask app + route handlers
-├── planet_client.py    # All Planet API communication
-├── requirements.txt
-├── .env                # API key (never committed)
-├── .env.example        # Template for setup
-├── templates/
-│   └── index.html      # Single-page shell
-└── static/
-    ├── css/app.css
-    └── js/
-        ├── map.js       # Leaflet map + draw controls
-        ├── search.js    # Top bar controls + search dispatch
-        ├── results.js   # Floating results panel
-        └── timeline.js  # Slider, play/pause, calendar
-```
+The Flask server keeps the Planet key on your machine and authenticates requests to Planet. Planet receives search geometry, filters and image requests. In search mode your browser requests basemap tiles from OpenStreetMap, which reveals the area in view. Keep Orbit on loopback. [Security and reporting](SECURITY.md) · [API and data flow](docs/api.md)
 
-The Flask backend proxies all Planet API requests - the API key is **never** sent to the browser.
+## Get involved
 
----
+Ask a question in [Discussions](https://github.com/seedon198/orbit/discussions), [report a reproducible problem](https://github.com/seedon198/orbit/issues/new/choose), or pick an [open issue](https://github.com/seedon198/orbit/issues). The [contributor guide](CONTRIBUTING.md) covers offline tests and browser checks.
 
-## Development
-
-```bash
-# Run tests
-source venv/bin/activate
-pytest tests/ -v
-```
-
----
-
-## License
-
-MIT
+Orbit’s code is available under the [MIT license](LICENSE). See [credits](docs/credits.md) for imagery, mapping, fonts and third-party libraries. To cite a result, record the Orbit [version](CITATION.cff), source, acquisition date and scene identifier.
