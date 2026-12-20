@@ -1,119 +1,153 @@
-<!DOCTYPE html>
-<html lang="en">
+<!doctype html>
+{% set demo = published or request.args.get("demo") == "1" %}
+<html lang="en" class="{{ 'demo' if demo else 'live' }}">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Planet Viewer</title>
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.draw/1.0.4/leaflet.draw.css" />
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr@4.6.13/dist/flatpickr.min.css" />
-  <link rel="stylesheet" href="/static/css/app.css" />
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#000000">
+  <title>Orbit · {{ 'Aral Sea replay' if demo else 'Satellite imagery' }} · HexGuard Security</title>
+  <link rel="icon" href="./static/orbit.svg">
+  <link rel="stylesheet" href="./static/vendor/leaflet/leaflet.css">
+  <link rel="stylesheet" href="./static/vendor/leaflet-draw/leaflet.draw.css">
+  <link rel="stylesheet" href="./static/vendor/flatpickr/flatpickr.min.css">
+  <link rel="stylesheet" href="./static/css/app.css">
 </head>
 <body>
+  <header>
+    <div id="logo"><img src="./static/orbit.svg" alt="">Orbit</div>
+    <span class="byline">HexGuard Security</span>
+    <nav aria-label="Viewer mode">
+      {% if published %}
+      <a href="https://github.com/seedon198/orbit">GitHub ↗</a>
+      <a href="https://github.com/seedon198/orbit#run-orbit-locally">Run locally ↗</a>
+      {% else %}
+      <a href="/" {{ 'aria-current=page' if not demo }}>Planet search</a>
+      <a href="/?demo=1" {{ 'aria-current=page' if demo }}>Demo replay</a>
+      {% endif %}
+    </nav>
+  </header>
 
-  <!-- TOP BAR -->
-  <div id="top-bar">
-    <div id="logo">🛰 PLANET</div>
+  <section id="top-bar" aria-label="Search filters" class="live-only">
+    <div id="source-dropdown">
+      <span class="caption">Source</span>
+      <button id="source-toggle" aria-expanded="false" aria-controls="source-popover">
+        <span id="source-label">2 sources</span> ▾
+      </button>
+      <div id="source-popover">
+        {% for slug, value, name in [
+          ('skysat', 'SkySatCollect', 'SkySat'),
+          ('ps', 'PSScene', 'PlanetScope'),
+          ('s2', 'Sentinel2L1C', 'Sentinel-2 (legacy)'),
+          ('ls', 'Landsat8L1T', 'Landsat 8 (legacy)')] %}
+        <label class="source-option">
+          <input type="checkbox" id="src-{{ slug }}" value="{{ value }}" {{ 'checked' if loop.index <= 2 }}>
+          {{ name }}
+        </label>
+        {% endfor %}
+      </div>
+    </div>
+    <div>
+      <span class="caption">Date range / UTC</span>
+      <div class="row">
+        <input type="text" aria-label="Start date" id="date-from" class="date-input" placeholder="YYYY-MM-DD">
+        <span>→</span>
+        <input type="text" aria-label="End date" id="date-to" class="date-input" placeholder="YYYY-MM-DD">
+      </div>
+    </div>
+    <div>
+      <label class="caption" for="cloud-slider">Max cloud</label>
+      <div class="row">
+        <input type="range" id="cloud-slider" min="0" max="100" value="20">
+        <output id="cloud-value" for="cloud-slider">20%</output>
+      </div>
+    </div>
+    <button id="search-btn"><span data-label>Search</span></button>
+    <div id="opacity-group">
+      <label class="caption" for="opacity-slider">Overlay opacity</label>
+      <div class="row">
+        <input type="range" id="opacity-slider" min="0" max="100" value="80">
+        <output id="opacity-value" for="opacity-slider">80%</output>
+      </div>
+    </div>
+  </section>
 
-    <div class="control-group">
-      <label>SOURCE</label>
-      <div id="source-dropdown">
-        <button id="source-toggle">
-          <span id="source-label">All sources</span> ▾
+  <main>
+    {% if demo %}
+    <aside class="story">
+      <div class="kicker">Case study</div>
+      <h1>Aral Sea</h1>
+      <p class="years">2000 — 2018</p>
+      <p>Follow the retreat of the shoreline across ten August observations. The yellow outline marks the lake’s approximate extent in 1960.</p>
+      <p>Compare 2000 and 2014. Watch the eastern basin dry out, then step forward to see water return.</p>
+      <dl>
+        <dt>Platform</dt><dd>Terra</dd>
+        <dt>Instrument</dt><dd>MODIS</dd>
+        <dt>Interval</dt><dd>2 years</dd>
+      </dl>
+      <a href="https://science.nasa.gov/earth/earth-observatory/world-of-change/aral-sea/" target="_blank" rel="noreferrer">NASA Earth Observatory ↗</a>
+    </aside>
+    {% endif %}
+    <section id="viewport" aria-label="Imagery viewer">
+      <div id="map" aria-label="{{ 'Aral Sea image' if demo else 'Search map' }}"></div>
+      <div id="draw-tools" class="live-only" role="group" aria-label="Draw an area">
+        {% for mode, label, icon in [
+          ('polygon','Draw polygon','M5 6L18 3L21 15L10 21L3 15Z'),
+          ('rectangle','Draw rectangle','M3 5H21V19H3Z'),
+          ('circle','Draw circle','M21 12a9 9 0 1 1-18 0a9 9 0 1 1 18 0'),
+          ('marker','Place point and set radius','M12 22S4 14 4 9a8 8 0 1 1 16 0c0 5-8 13-8 13ZM15 9a3 3 0 1 1-6 0a3 3 0 1 1 6 0'),
+          ('clear','Clear area','M3 6H21M9 6V3H15V6M6 6L7 21H17L18 6M10 10V17M14 10V17')] %}
+        <button class="draw-btn" data-mode="{{ mode }}" title="{{ label }}" aria-label="{{ label }}">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="{{ icon }}"/></svg>
         </button>
-        <div id="source-popover">
-          <div class="source-option">
-            <input type="checkbox" id="src-skysat" value="SkySat-Collect" checked />
-            <label for="src-skysat"><span class="badge skysat">SkySat</span> ~0.5m</label>
-          </div>
-          <div class="source-option">
-            <input type="checkbox" id="src-ps" value="PSScene" checked />
-            <label for="src-ps"><span class="badge">PS</span> ~3m</label>
-          </div>
-          <div class="source-option">
-            <input type="checkbox" id="src-s2" value="Sentinel2L1C" checked />
-            <label for="src-s2"><span class="badge">S2</span> 10m</label>
-          </div>
-          <div class="source-option">
-            <input type="checkbox" id="src-ls" value="Landsat8L1T" checked />
-            <label for="src-ls"><span class="badge">LS8</span> 30m</label>
-          </div>
+        {% endfor %}
+      </div>
+      {% if demo %}
+      <button id="fit" title="Reset zoom">Fit image</button>
+      {% endif %}
+    </section>
+
+    <aside id="results-panel" aria-label="Scenes">
+      <div id="results-header">
+        <span id="results-count" aria-live="polite">Scenes</span>
+        <button id="sort-toggle" class="live-only" title="Change sort order">Recent ▾</button>
+        {% if demo %}<a href="https://science.nasa.gov/earth/earth-observatory/world-of-change/aral-sea/" target="_blank" rel="noreferrer">Aral Sea ↗</a>{% endif %}
+      </div>
+      <div id="results-warning" role="status" hidden></div>
+      <div id="results-list">
+        <div id="results-empty">
+          Pick a drawing tool on the left, mark an area, then select <strong>Search</strong>.
+          <a href="/?demo=1">Try the demo without a key ↗</a>
         </div>
       </div>
-    </div>
+    </aside>
+  </main>
 
-    <div class="control-group">
-      <label>DATE RANGE</label>
-      <div style="display:flex;align-items:center;gap:6px;">
-        <input type="text" id="date-from" class="date-input" placeholder="YYYY-MM-DD" />
-        <span class="date-sep">→</span>
-        <input type="text" id="date-to" class="date-input" placeholder="YYYY-MM-DD" />
-      </div>
-    </div>
-
-    <div class="control-group">
-      <label>MAX CLOUD</label>
-      <div id="cloud-row">
-        ☁ <input type="range" id="cloud-slider" min="0" max="100" value="20" />
-        <span id="cloud-value">20%</span>
-      </div>
-    </div>
-
-    <button id="search-btn">🔍 Search</button>
-
-    <div class="topbar-divider"></div>
-
-    <div class="control-group">
-      <label>DRAW MODE</label>
-      <div id="draw-tools">
-        <button class="draw-btn active" data-mode="polygon" title="Draw polygon">✏️</button>
-        <button class="draw-btn" data-mode="rectangle" title="Draw rectangle">⬜</button>
-        <button class="draw-btn" data-mode="circle" title="Draw circle">⭕</button>
-        <button class="draw-btn" data-mode="marker" title="Place point + radius">📍</button>
-        <button class="draw-btn" data-mode="clear" title="Clear drawing">🗑</button>
-      </div>
-    </div>
-
-    <div class="control-group" id="opacity-group">
-      <label>OVERLAY OPACITY</label>
-      <div id="opacity-row">
-        <input type="range" id="opacity-slider" min="0" max="100" value="80" />
-        <span id="opacity-value">80%</span>
-      </div>
-    </div>
-  </div>
-
-  <!-- MAP -->
-  <div id="map"></div>
-
-  <!-- FLOATING RESULTS PANEL -->
-  <div id="results-panel">
-    <div id="results-header">
-      <span id="results-count">— results</span>
-      <button id="sort-toggle">recent ▾</button>
-    </div>
-    <div id="results-list">
-      <div id="results-empty">Draw an area and click Search to find imagery.</div>
-    </div>
-  </div>
-
-  <!-- TIMELINE -->
-  <div id="timeline">
+  <section id="timeline" aria-label="Timeline">
     <div id="timeline-header">
-      <span id="timeline-label">TIMELINE</span>
+      <span class="kicker">Timeline</span>
       <span id="timeline-info"></span>
-      <div id="speed-controls">
-        <span class="label">SPEED</span>
-        <button class="speed-btn active" data-speed="1">1×</button>
-        <button class="speed-btn" data-speed="2">2×</button>
-        <button class="speed-btn" data-speed="4">4×</button>
+      <div id="timeline-legend" class="live-only">
+        <span class="legend-item"><span class="legend-dot skysat"></span>SkySat</span>
+        <span class="legend-item"><span class="legend-dot other"></span>Other</span>
+      </div>
+      <div id="speed-controls" role="group" aria-label="Playback speed">
+        {% for rate in (1,2,4) %}
+        <button class="speed-btn {{ 'active' if rate == 1 }}" data-speed="{{ rate }}">{{ rate }}×</button>
+        {% endfor %}
       </div>
     </div>
     <div id="timeline-controls">
       <div id="playback">
-        <button class="play-btn" id="btn-first" title="First">⏮</button>
-        <button class="play-btn" id="btn-play" title="Play/Pause">▶</button>
-        <button class="play-btn" id="btn-last" title="Last">⏭</button>
+        <button id="btn-first" aria-label="First date" title="First date">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5V19M19 5L9 12L19 19Z"/></svg>
+        </button>
+        <button id="btn-play" aria-label="Play" title="Play">
+          <svg class="play-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4L19 12L6 20Z"/></svg>
+          <svg class="pause-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5H9V19H6ZM15 5H18V19H15Z"/></svg>
+        </button>
+        <button id="btn-last" aria-label="Last date" title="Last date">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 5V19M5 5L15 12L5 19Z"/></svg>
+        </button>
       </div>
       <div id="slider-container">
         <div id="slider-track">
@@ -127,28 +161,20 @@
         </div>
       </div>
       <div id="calendar-controls">
-        <button id="calendar-btn">📅 Calendar</button>
-        <input type="text" id="calendar-input" style="display:none" />
+        <button id="calendar-btn">Calendar</button>
+        <input type="text" id="calendar-input" aria-label="Jump to date" hidden>
         <div id="current-date-display"></div>
       </div>
     </div>
-    <div id="timeline-legend">
-      <span class="legend-item"><span class="legend-dot skysat"></span>SkySat</span>
-      <span class="legend-item"><span class="legend-dot other"></span>Other</span>
-      <span class="legend-item"><span class="legend-dot selected"></span>Selected</span>
-    </div>
-  </div>
-
-  <!-- TOAST -->
-  <div id="toast"></div>
-
-  <!-- SCRIPTS -->
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet.draw/1.0.4/leaflet.draw.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/flatpickr@4.6.13"></script>
-  <script src="/static/js/map.js"></script>
-  <script src="/static/js/search.js"></script>
-  <script src="/static/js/results.js"></script>
-  <script src="/static/js/timeline.js"></script>
+  </section>
+  <div id="toast" role="status"></div>
+  <script src="./static/vendor/leaflet/leaflet.js"></script>
+  <script src="./static/vendor/leaflet-draw/leaflet.draw.js"></script>
+  <script src="./static/vendor/flatpickr/flatpickr.min.js"></script>
+  <script src="./static/js/map.js"></script>
+  <script src="./static/js/search.js"></script>
+  <script src="./static/js/results.js"></script>
+  <script src="./static/js/timeline.js"></script>
+  {% if demo %}<script src="./static/js/demo.js"></script>{% endif %}
 </body>
 </html>

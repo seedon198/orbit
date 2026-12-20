@@ -1,152 +1,142 @@
-// results.js — floating results panel rendering and interaction
-// Depends on: map.js (window.MapModule), search.js (window.AppState, window.showToast)
-// Exposes: window.ResultsModule
-
+// Result cards and timeline both use indices in the original search response.
+// Sorting only moves the cards. It never changes the selection or the timeline.
 (function () {
   "use strict";
 
-  function cloudClass(cloud) {
-    if (cloud == null) return "unknown";
-    if (cloud < 0.1) return "low";
-    if (cloud < 0.3) return "mid";
-    return "high";
+  const sources = ["SkySatCollect", "PSScene", "Sentinel2L1C", "Landsat8L1T"];
+  let cards = [];
+  let selected = null;
+
+  function priority(result) {
+    const index = sources.indexOf(result.item_type);
+    return index < 0 ? sources.length : index;
   }
 
-  function cloudLabel(cloud) {
-    if (cloud == null) return "☁ —";
-    return "☁ " + Math.round(cloud * 100) + "%";
+  function acquired(result) {
+    const time = Date.parse(result.acquired);
+    return Number.isFinite(time) ? new Date(time).toISOString() : "";
   }
 
-  function gsdLabel(gsd) {
-    if (gsd == null) return "—";
-    return gsd + "m GSD";
+  function sortCards() {
+    const list = document.getElementById("results-list");
+    const { results, sortMode } = window.AppState;
+    const order = results.map((result, index) => ({
+      index,
+      rank: sortMode === "priority" ? priority(result) : 0,
+      time: acquired(result),
+    }));
+    order.sort((a, b) => a.rank - b.rank || b.time.localeCompare(a.time));
+    for (const entry of order) list.appendChild(cards[entry.index]);
+    if (selected) selected.scrollIntoView({ block: "nearest" });
   }
 
-  function formatDate(isoStr) {
-    if (!isoStr) return "—";
-    return isoStr.slice(0, 16).replace("T", " ") + "Z";
+  function span(className, text) {
+    const el = document.createElement("span");
+    el.className = className;
+    el.textContent = text;
+    return el;
   }
 
-  // ── Render result cards ───────────────────────────────────────────────────
-  function render(results) {
-    var list = document.getElementById("results-list");
-    var countEl = document.getElementById("results-count");
+  function thumbnail(url) {
+    const fallback = span("result-thumb-placeholder", "No preview");
+    const prefix = window.MapModule.isDemo ? "./static/demo/" : "/api/thumbnail/";
+    if (typeof url !== "string" || !url.startsWith(prefix)) return fallback;
+    const img = document.createElement("img");
+    img.className = "result-thumb";
+    img.alt = "";
+    img.loading = "lazy";
+    img.addEventListener("error", () => img.replaceWith(fallback));
+    img.src = url;
+    return img;
+  }
 
-    // Clear previous
-    list.innerHTML = "";
+  function makeCard(result, index) {
+    const card = document.createElement("button");
+    card.type = "button";
+    card.className = "result-card";
+    card.classList.toggle("skysat", result.item_type === "SkySatCollect");
+    card.dataset.index = index;
+    card.setAttribute("aria-pressed", "false");
 
-    if (!results || results.length === 0) {
-      countEl.textContent = "0 results";
-      list.innerHTML = '<div id="results-empty">No imagery found for this area and date range.</div>';
+    const time = acquired(result);
+    const dateText = time ? time.slice(0, 16).replace("T", " ") + "Z" : "Date unavailable";
+    card.append(
+      thumbnail(result.thumbnail_url),
+      span("result-type", result.item_type),
+      span("result-date", window.MapModule.isDemo ? time.slice(0, 10) : dateText)
+    );
+    if (!window.MapModule.isDemo) card.appendChild(metadata(result));
+    card.addEventListener("click", function () {
+      window.TimelineModule.stopPlay();
+      selectResult(index);
+    });
+    return card;
+  }
+
+  function metadata(result) {
+    const cloud = result.cloud_cover;
+    const level = cloud == null ? "unknown" : cloud < 0.1 ? "low" : cloud < 0.3 ? "mid" : "high";
+    const meta = span("result-meta", "");
+    meta.append(
+      span("result-cloud " + level, cloud == null ? "Cloud —" : "Cloud " + Math.round(cloud * 100) + "%"),
+      span("result-gsd", result.gsd == null ? "GSD —" : result.gsd + " m GSD")
+    );
+    return meta;
+  }
+
+  function render(results, emptyText = "No imagery found for this area and date range.") {
+    const list = document.getElementById("results-list");
+    list.replaceChildren();
+    selected = null;
+    document.getElementById("results-count").textContent =
+      results.length + (results.length === 1 ? " result" : " results");
+    document.getElementById("sort-toggle").disabled = results.length < 2;
+    cards = results.map(makeCard);
+    if (!cards.length) {
+      const empty = document.createElement("div");
+      empty.id = "results-empty";
+      empty.textContent = emptyText;
+      list.appendChild(empty);
       return;
     }
-
-    var sorted = sortResults(results, window.AppState.sortMode);
-    countEl.textContent = sorted.length + " result" + (sorted.length !== 1 ? "s" : "");
-
-    sorted.forEach(function (r, idx) {
-      var card = document.createElement("div");
-      var isSkysat = r.item_type === "SkySat-Collect";
-      card.className = "result-card" + (isSkysat ? " skysat" : "");
-      card.dataset.index = idx;
-
-      var thumbEl;
-      if (r.thumbnail_url) {
-        thumbEl = '<img class="result-thumb" src="' + r.thumbnail_url + '" alt="thumbnail" onerror="this.style.display=\'none\'" />';
-      } else {
-        thumbEl = '<div class="result-thumb-placeholder">🛰</div>';
-      }
-
-      var cc = r.cloud_cover;
-      card.innerHTML =
-        thumbEl +
-        '<div class="result-type">' + r.item_type + "</div>" +
-        '<div class="result-date">' + formatDate(r.acquired) + "</div>" +
-        '<div class="result-meta">' +
-        '<span class="result-cloud ' + cloudClass(cc) + '">' + cloudLabel(cc) + "</span>" +
-        '<span class="result-gsd">' + gsdLabel(r.gsd) + "</span>" +
-        "</div>";
-
-      card.addEventListener("click", function () {
-        selectResult(idx, sorted);
-      });
-
-      list.appendChild(card);
-    });
+    sortCards();
+    list.scrollTop = 0;
   }
 
-  // ── Sort results client-side ──────────────────────────────────────────────
-  var PRIORITY = ["SkySat-Collect", "PSScene", "Sentinel2L1C", "Landsat8L1T"];
-
-  function sortResults(results, mode) {
-    var copy = results.slice();
-    if (mode === "priority") {
-      copy.sort(function (a, b) {
-        var pa = PRIORITY.indexOf(a.item_type);
-        var pb = PRIORITY.indexOf(b.item_type);
-        if (pa !== pb) return pa - pb;
-        return (b.acquired || "") < (a.acquired || "") ? -1 : 1;
-      });
-    }
-    // "recent" is already the default sort from server
-    return copy;
-  }
-
-  // ── Select a result ───────────────────────────────────────────────────────
-  function selectResult(idx, resultsOverride) {
-    var results = resultsOverride || window.AppState.results;
-    if (idx < 0 || idx >= results.length) return;
-
-    window.AppState.currentIndex = idx;
-    var r = results[idx];
-
-    // Highlight selected card
-    document.querySelectorAll(".result-card").forEach(function (c) {
-      c.classList.toggle("selected", parseInt(c.dataset.index) === idx);
-    });
-
-    // tile_url is already in Leaflet {z}/{x}/{y} format — pass directly
-    window.MapModule.setTileLayer(r.tile_url, window.AppState.currentOpacity);
-
-    // Sync timeline
-    if (window.TimelineModule) {
-      window.TimelineModule.jumpToResult(r);
-    }
-  }
-
-  // ── Tile error callback ───────────────────────────────────────────────────
-  function onTileError() {
-    var selected = document.querySelector(".result-card.selected");
+  function selectResult(index) {
+    const result = window.AppState.results[index];
+    if (!result) return;
+    window.AppState.currentIndex = index;
     if (selected) {
-      var existing = selected.querySelector(".result-tile-error");
-      if (!existing) {
-        var err = document.createElement("div");
-        err.className = "result-tile-error";
-        err.textContent = "⚠ Tiles unavailable";
-        selected.appendChild(err);
-      }
+      selected.classList.remove("selected");
+      selected.setAttribute("aria-pressed", "false");
+    }
+    selected = cards[index];
+    selected.classList.add("selected");
+    selected.setAttribute("aria-pressed", "true");
+    selected.querySelector(".result-tile-error")?.remove();
+    selected.scrollIntoView({ block: "nearest" });
+    window.MapModule.setTileLayer(result.tile_url, window.AppState.currentOpacity);
+    window.TimelineModule.jumpToResult(result);
+  }
+
+  function onTileError() {
+    if (selected && !selected.querySelector(".result-tile-error")) {
+      selected.appendChild(span("result-tile-error", "Some tiles unavailable"));
     }
   }
 
-  // ── Sort toggle ───────────────────────────────────────────────────────────
   document.addEventListener("DOMContentLoaded", function () {
-    var btn = document.getElementById("sort-toggle");
+    const btn = document.getElementById("sort-toggle");
+    btn.disabled = cards.length < 2;
     btn.addEventListener("click", function () {
-      if (window.AppState.sortMode === "recent") {
-        window.AppState.sortMode = "priority";
-        btn.textContent = "priority ▾";
-      } else {
-        window.AppState.sortMode = "recent";
-        btn.textContent = "recent ▾";
-      }
-      render(window.AppState.results);
+      const state = window.AppState;
+      state.sortMode = state.sortMode === "recent" ? "priority" : "recent";
+      const label = btn.querySelector("[data-label]") || btn;
+      label.textContent = state.sortMode === "recent" ? "Recent ▾" : "Priority ▾";
+      sortCards();
     });
   });
 
-  // ── Export ────────────────────────────────────────────────────────────────
-  window.ResultsModule = {
-    render: render,
-    selectResult: selectResult,
-    onTileError: onTileError,
-  };
+  window.ResultsModule = { render, selectResult, onTileError, priority, acquired };
 })();

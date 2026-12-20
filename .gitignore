@@ -11,3 +11,7 @@ dist/
 build/
 .DS_Store
 *.log
+.env.*
+!.env.example
+.coverage
+.ruff_cache/

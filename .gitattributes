@@ -1,0 +1,2 @@
+static/vendor/** linguist-vendored -whitespace
+static/fonts/** linguist-vendored

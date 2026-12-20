@@ -1,197 +1,183 @@
-// search.js — top bar controls, app state, search dispatch
-// Depends on: map.js (sets window.MapModule before this script runs)
-// Exposes: window.AppState, window.showToast
-
+// Search controls, active request and shared state.
 (function () {
   "use strict";
 
-  // ── Shared app state ──────────────────────────────────────────────────────
+  let activeRequest = null;
+  let toastTimer;
   window.AppState = {
     geometry: null,
     results: [],
     currentIndex: -1,
-    sortMode: "recent", // "recent" | "priority"
-    playInterval: null,
+    sortMode: "recent",
     speed: 1,
     currentOpacity: 0.8,
+    setResults,
   };
 
-  // ── Toast ─────────────────────────────────────────────────────────────────
-  var toastTimer = null;
-  window.showToast = function (msg) {
-    var el = document.getElementById("toast");
-    el.textContent = msg;
-    el.classList.add("show");
-    if (toastTimer) clearTimeout(toastTimer);
-    toastTimer = setTimeout(function () {
-      el.classList.remove("show");
-    }, 3500);
+  window.showToast = function (message) {
+    const toast = document.getElementById("toast");
+    toast.textContent = message;
+    toast.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toast.classList.remove("show"), 4500);
   };
-
-  // ── Source selector ───────────────────────────────────────────────────────
-  function initSourceSelector() {
-    var toggle = document.getElementById("source-toggle");
-    var popover = document.getElementById("source-popover");
-    var label = document.getElementById("source-label");
-
-    toggle.addEventListener("click", function (e) {
-      e.stopPropagation();
-      popover.classList.toggle("open");
-    });
-
-    document.addEventListener("click", function () {
-      popover.classList.remove("open");
-    });
-
-    popover.addEventListener("click", function (e) {
-      e.stopPropagation();
-    });
-
-    function updateLabel() {
-      var checked = getSelectedSources();
-      if (checked.length === 4) {
-        label.textContent = "All sources";
-      } else if (checked.length === 0) {
-        label.textContent = "None";
-      } else {
-        label.textContent = checked.length + " source" + (checked.length > 1 ? "s" : "");
-      }
-    }
-
-    popover.querySelectorAll("input[type=checkbox]").forEach(function (cb) {
-      cb.addEventListener("change", updateLabel);
-    });
-  }
 
   function getSelectedSources() {
-    var sources = [];
-    document.querySelectorAll("#source-popover input[type=checkbox]").forEach(function (cb) {
-      if (cb.checked) sources.push(cb.value);
-    });
-    return sources;
+    const checked = document.querySelectorAll("#source-popover input:checked");
+    return Array.from(checked, input => input.value);
   }
 
-  // ── Date range defaults ───────────────────────────────────────────────────
-  function initDateRange() {
-    var now = new Date();
-    var oneYearAgo = new Date(now);
-    oneYearAgo.setFullYear(now.getFullYear() - 1);
+  function initSourceSelector() {
+    const toggle = document.getElementById("source-toggle");
+    const popover = document.getElementById("source-popover");
+    const label = document.getElementById("source-label");
+    const inputs = popover.querySelectorAll("input[type=checkbox]");
 
-    function fmt(d) {
-      return d.toISOString().slice(0, 10);
+    function setOpen(open) {
+      popover.classList.toggle("open", open);
+      toggle.setAttribute("aria-expanded", open);
     }
 
-    flatpickr("#date-from", {
-      defaultDate: fmt(oneYearAgo),
-      dateFormat: "Y-m-d",
-    });
+    function updateLabel() {
+      const count = getSelectedSources().length;
+      if (count === inputs.length) label.textContent = "All sources";
+      else if (!count) label.textContent = "None";
+      else label.textContent = count + (count === 1 ? " source" : " sources");
+    }
 
-    flatpickr("#date-to", {
-      defaultDate: fmt(now),
-      dateFormat: "Y-m-d",
+    setOpen(false);
+    updateLabel();
+    toggle.addEventListener("click", () => setOpen(!popover.classList.contains("open")));
+    document.addEventListener("click", function (event) {
+      if (!toggle.contains(event.target) && !popover.contains(event.target)) setOpen(false);
     });
-  }
-
-  // ── Cloud cover slider ────────────────────────────────────────────────────
-  function initCloudSlider() {
-    var slider = document.getElementById("cloud-slider");
-    var label = document.getElementById("cloud-value");
-    slider.addEventListener("input", function () {
-      label.textContent = slider.value + "%";
+    document.addEventListener("keydown", function (event) {
+      if (event.key === "Escape" && popover.classList.contains("open")) {
+        setOpen(false);
+        toggle.focus();
+      }
     });
-  }
-
-  // ── Opacity slider ────────────────────────────────────────────────────────
-  function initOpacitySlider() {
-    var slider = document.getElementById("opacity-slider");
-    var label = document.getElementById("opacity-value");
-    slider.addEventListener("input", function () {
-      var val = parseInt(slider.value) / 100;
-      label.textContent = slider.value + "%";
-      window.AppState.currentOpacity = val;
-      window.MapModule.setOpacity(val);
+    popover.addEventListener("change", function () {
+      updateLabel();
+      filtersChanged();
     });
   }
 
-  // ── Geometry callback from map ────────────────────────────────────────────
+  function initDateRange() {
+    const now = new Date();
+    const oneYearAgo = new Date(now);
+    oneYearAgo.setUTCFullYear(now.getUTCFullYear() - 1);
+    const options = { dateFormat: "Y-m-d", onChange: filtersChanged };
+    flatpickr("#date-from", { ...options, defaultDate: oneYearAgo.toISOString().slice(0, 10) });
+    flatpickr("#date-to", { ...options, defaultDate: now.toISOString().slice(0, 10) });
+  }
+
+  function initSliders() {
+    const cloud = document.getElementById("cloud-slider");
+    const opacity = document.getElementById("opacity-slider");
+    function updateCloud() {
+      document.getElementById("cloud-value").textContent = cloud.value + "%";
+    }
+    function updateOpacity() {
+      const value = Number(opacity.value) / 100;
+      document.getElementById("opacity-value").textContent = opacity.value + "%";
+      window.AppState.currentOpacity = value;
+      window.MapModule.setOpacity(value);
+    }
+    cloud.addEventListener("input", updateCloud);
+    cloud.addEventListener("change", filtersChanged);
+    opacity.addEventListener("input", updateOpacity);
+    updateCloud();
+    updateOpacity();
+  }
+
+  function setResults(results, warnings = [], emptyText) {
+    window.AppState.results = results;
+    window.AppState.currentIndex = -1;
+    window.MapModule.setTileLayer(null);
+    const warning = document.getElementById("results-warning");
+    warning.textContent = warnings.join(" ");
+    warning.hidden = !warnings.length;
+    window.ResultsModule.render(results, emptyText);
+    window.TimelineModule.init(results);
+  }
+
+  function setBusy(busy) {
+    const btn = document.getElementById("search-btn");
+    btn.disabled = busy;
+    btn.setAttribute("aria-busy", busy);
+    const label = btn.querySelector("[data-label]") || btn;
+    label.textContent = busy ? "Searching…" : "Search";
+  }
+
+  function filtersChanged() {
+    if (activeRequest) {
+      activeRequest.abort();
+      activeRequest = null;
+      setBusy(false);
+    }
+    setResults([], [], window.AppState.geometry
+      ? "Click Search to find imagery for this area."
+      : "Draw an area and click Search to find imagery.");
+  }
+
   window.MapModule.onGeometryReady = function (geometry) {
     window.AppState.geometry = geometry;
+    filtersChanged();
   };
 
-  // ── Search ────────────────────────────────────────────────────────────────
-  function doSearch() {
-    if (!window.AppState.geometry) {
-      window.showToast("Draw an area on the map first.");
-      return;
-    }
+  async function doSearch() {
+    const { geometry } = window.AppState;
+    const sources = getSelectedSources();
+    const dateFrom = document.getElementById("date-from").value;
+    const dateTo = document.getElementById("date-to").value;
+    if (!geometry) return window.showToast("Draw an area on the map first.");
+    if (!sources.length) return window.showToast("Select at least one image source.");
+    if (!dateFrom || !dateTo) return window.showToast("Set a date range.");
+    if (dateFrom > dateTo) return window.showToast("The start date must be on or before the end date.");
 
-    var sources = getSelectedSources();
-    if (sources.length === 0) {
-      window.showToast("Select at least one image source.");
-      return;
-    }
-
-    var dateFrom = document.getElementById("date-from").value;
-    var dateTo = document.getElementById("date-to").value;
-    if (!dateFrom || !dateTo) {
-      window.showToast("Set a date range.");
-      return;
-    }
-
-    var cloudMax = parseInt(document.getElementById("cloud-slider").value) / 100;
-
-    var btn = document.getElementById("search-btn");
-    btn.disabled = true;
-    btn.textContent = "⏳ Searching…";
-
-    var payload = {
-      geometry: window.AppState.geometry,
-      item_types: sources,
-      date_from: dateFrom + "T00:00:00Z",
-      date_to: dateTo + "T23:59:59Z",
-      cloud_max: cloudMax,
-    };
-
-    fetch("/api/search", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    })
-      .then(function (resp) {
-        return resp.json().then(function (data) {
-          if (!resp.ok) {
-            throw new Error(data.error || "Server error " + resp.status);
-          }
-          return data;
-        });
-      })
-      .then(function (data) {
-        btn.disabled = false;
-        btn.textContent = "🔍 Search";
-
-        window.AppState.results = data.results || [];
-        window.AppState.currentIndex = -1;
-
-        if (window.ResultsModule) window.ResultsModule.render(window.AppState.results);
-        if (window.TimelineModule) window.TimelineModule.init(window.AppState.results);
-
-        if (window.AppState.results.length === 0) {
-          window.showToast("No imagery found. Try widening the date range or increasing cloud cover limit.");
-        }
-      })
-      .catch(function (err) {
-        btn.disabled = false;
-        btn.textContent = "🔍 Search";
-        window.showToast("Network error: " + err.message);
+    const request = new AbortController();
+    activeRequest = request;
+    setBusy(true);
+    setResults([], [], "Searching for imagery…");
+    let response, data;
+    try {
+      response = await fetch("/api/search", {
+        method: "POST",
+        signal: request.signal,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          geometry,
+          item_types: sources,
+          date_from: dateFrom + "T00:00:00Z",
+          date_to: dateTo + "T23:59:59.999999Z",
+          cloud_max: Number(document.getElementById("cloud-slider").value) / 100,
+        }),
       });
+      data = await response.json().catch(() => null);
+      if (activeRequest !== request) return;
+    } catch {
+      if (activeRequest === request) {
+        setResults([], [], "Could not load imagery. Check the server and try again.");
+      }
+      return;
+    } finally {
+      if (activeRequest === request) {
+        activeRequest = null;
+        setBusy(false);
+      }
+    }
+    if (!response.ok || !Array.isArray(data?.results)) {
+      setResults([], [], data?.error || "Search failed. Check the server and try again.");
+      return;
+    }
+    setResults(data.results, data.warnings);
   }
 
-  // ── Init ──────────────────────────────────────────────────────────────────
   document.addEventListener("DOMContentLoaded", function () {
     initSourceSelector();
     initDateRange();
-    initCloudSlider();
-    initOpacitySlider();
+    initSliders();
     document.getElementById("search-btn").addEventListener("click", doSearch);
   });
 })();
