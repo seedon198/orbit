@@ -4,15 +4,15 @@ labels: [bug]
 body:
   - type: markdown
     attributes:
-      value: Use demo data or public locations. Omit API keys, private geometry, accounts and raw logs. Report vulnerabilities privately.
+      value: Use mocked data or public locations. Omit API keys, private geometry, accounts and raw logs. Report vulnerabilities privately.
   - type: dropdown
     id: mode
     attributes:
       label: Where did it happen?
       options:
-        - Local Planet search
-        - Local replay
-        - GitHub Pages replay
+        - Map or drawing tools
+        - Planet search or filters
+        - Scene previews or timeline
         - Installation or tests
     validations:
       required: true
@@ -27,7 +27,7 @@ body:
     id: reproduce
     attributes:
       label: How can we reproduce this?
-      description: Include the tool, source, filters or demo dates you used.
+      description: Include the drawing tool, imagery source, filters or timeline controls you used.
     validations:
       required: true
   - type: textarea

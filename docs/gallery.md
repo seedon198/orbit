@@ -1,30 +1,23 @@
 # Orbit in use
 
-These captures come from Orbit running in Chrome. [Try the same replay](https://seedon198.github.io/orbit/) or follow the [local setup guide](README.md).
-
-## August 2000
-
-![First frame in Orbit showing a broad eastern basin](screenshots/early.png)
-
-Press **First date**. Look for the dark western channel and the broader, lighter eastern basin.
-
-## August 2018
-
-![Last frame showing the retreat of the southern lake](screenshots/replay.png)
-
-Press **Last date**. The yellow shoreline reference stays fixed in the [NASA Earth Observatory imagery](credits.md) as the water recedes.
+Follow the [illustrated guide](https://hexguard.net/research/orbit/) or [run Orbit locally](README.md#installation) to try these steps.
 
 ## Draw a search area
 
-![Rectangle drawn between Grasse and Antibes in the local search viewer](screenshots/live.png)
+![Rectangle drawn around the old harbour in Cannes in the local search viewer](screenshots/live.png)
 
-Select the rectangle tool and drag across the map. The scene list is empty until a search succeeds. Map © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright).
+Select **Draw rectangle** and drag across the map. The orange outline marks the area Orbit sends to Planet when you select **Search**.
+
+## Choose sources and filters
+
+![Orbit on desktop with the source menu open](screenshots/filters.png)
+
+Choose one or more [sources](README.md#sources) available to your account. Set the date range in UTC and adjust **Max cloud**. Changing filters clears the previous results while keeping your drawing.
 
 ## Narrow screens
 
-<p>
-  <img src="screenshots/mobile.png" width="42%" alt="Aral Sea replay on a phone with a horizontal strip of scenes">
-  <img src="screenshots/small.png" width="44%" alt="Mobile search filters and a rectangular area near Cannes">
-</p>
+<img src="screenshots/small.png" width="390" alt="Mobile search filters and a rectangular area near Cannes">
 
-Swipe the scene list horizontally. Tap a card or drag along the timeline to switch dates.
+After a search, swipe the scene list horizontally. Tap a card to choose a scene or drag along the timeline to switch dates.
+
+Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). See [data and software credits](credits.md).

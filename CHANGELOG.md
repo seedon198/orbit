@@ -1,11 +1,16 @@
 # Changelog
 
+## [1.2.0](https://github.com/seedon198/orbit/releases/tag/v1.2.0) · 2026-12-20
+
+- Published an [illustrated field guide](https://hexguard.net/research/orbit/) in HexGuard Research.
+- Simplified Orbit to a single local Planet viewer. Removed the bundled sample dataset, standalone export and site deployment.
+- Retained the timeline, calendar, playback speeds and keyboard controls for search results.
+
 ## [1.1.0](https://github.com/seedon198/orbit/releases/tag/v1.1.0) · 2026-12-20
 
 ### Added
 
 - HexGuard viewer, responsive scene list, custom Orbit mark and illustrated documentation.
-- Key-free Aral Sea replay with ten NASA Terra MODIS images and a static GitHub Pages build.
 - Keyboard and touch timeline navigation, offline API tests and browser checks.
 
 ### Fixed

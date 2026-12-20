@@ -32,19 +32,9 @@ def test_index_works_without_key_or_network(client, monkeypatch, planet_http):
     resp = client.get("/")
     assert resp.status_code == 200
     assert "default-src 'self'" in resp.headers["Content-Security-Policy"]
-    assert b"/static/js/demo.js" not in resp.data
-    assert not planet_http.calls
-
-
-def test_demo_loads_without_key_or_network(client, monkeypatch, planet_http):
-    monkeypatch.delenv("PLANET_API_KEY")
-    resp = client.get("/?demo=1")
-    assert resp.status_code == 200
-    assert b"/static/js/demo.js" in resp.data
-    with client.get("/static/js/demo.js") as script:
-        assert script.status_code == 200
-    with client.get("/static/demo/2000238.jpg") as image:
-        assert image.content_type == "image/jpeg"
+    assert b"/static/js/search.js" in resp.data
+    assert b"/static/js/timeline.js" in resp.data
+    assert b"https://hexguard.net/research/orbit" in resp.data
     assert not planet_http.calls
 
 

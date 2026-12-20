@@ -31,7 +31,7 @@ jobs:
       - run: python -m pytest -q -W error
 
   viewer:
-    name: Browser and static replay
+    name: Browser checks
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -44,34 +44,8 @@ jobs:
           cache: pip
       - run: python -m pip install -r requirements.txt -r requirements-browser.txt
       - run: python -m playwright install --with-deps chromium
-      - run: python scripts/build_demo.py
-      - name: Exercise local search and both replay builds
-        env:
-          PAGES_URL: http://127.0.0.1:8000/demo/
+      - name: Exercise local search with mocked imagery
         run: |
           python app.py &
-          python -m http.server 8000 --bind 127.0.0.1 --directory build &
           curl -fsS --retry 5 --retry-connrefused http://127.0.0.1:5000/ -o /dev/null
-          curl -fsS --retry 5 --retry-connrefused "$PAGES_URL" -o /dev/null
           python tests/browser_smoke.py
-      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
-        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-        with:
-          path: build/demo
-
-  deploy:
-    name: Publish NASA replay
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-    needs: [test, viewer]
-    permissions:
-      pages: write
-      id-token: write
-    concurrency: github-pages
-    environment:
-      name: github-pages
-      url: ${{ steps.publish.outputs.page_url }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - id: publish
-        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

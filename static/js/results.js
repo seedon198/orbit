@@ -39,8 +39,7 @@
 
   function thumbnail(url) {
     const fallback = span("result-thumb-placeholder", "No preview");
-    const prefix = window.MapModule.isDemo ? "./static/demo/" : "/api/thumbnail/";
-    if (typeof url !== "string" || !url.startsWith(prefix)) return fallback;
+    if (typeof url !== "string" || !url.startsWith("/api/thumbnail/")) return fallback;
     const img = document.createElement("img");
     img.className = "result-thumb";
     img.alt = "";
@@ -63,9 +62,9 @@
     card.append(
       thumbnail(result.thumbnail_url),
       span("result-type", result.item_type),
-      span("result-date", window.MapModule.isDemo ? time.slice(0, 10) : dateText)
+      span("result-date", dateText),
+      metadata(result)
     );
-    if (!window.MapModule.isDemo) card.appendChild(metadata(result));
     card.addEventListener("click", function () {
       window.TimelineModule.stopPlay();
       selectResult(index);

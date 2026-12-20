@@ -1,39 +1,31 @@
 <!doctype html>
-{% set demo = published or request.args.get("demo") == "1" %}
-<html lang="en" class="{{ 'demo' if demo else 'live' }}">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#000000">
-  <title>Orbit · {{ 'Aral Sea replay' if demo else 'Satellite imagery' }} · HexGuard Security</title>
-  {% if published %}
-  <meta name="description" content="Replay the changing Aral Sea with Orbit by HexGuard Security. Compare ten Terra MODIS observations from NASA Earth Observatory, 2000–2018.">
-  <meta property="og:title" content="Orbit · Aral Sea replay">
-  <meta property="og:image" content="https://raw.githubusercontent.com/seedon198/orbit/main/docs/brand/social.png">
-  <meta property="og:image:alt" content="Orbit satellite imagery explorer by HexGuard Security">
-  {% endif %}
-  <link rel="icon" href="./static/orbit.svg">
-  <link rel="stylesheet" href="./static/vendor/leaflet/leaflet.css">
-  <link rel="stylesheet" href="./static/vendor/leaflet-draw/leaflet.draw.css">
-  <link rel="stylesheet" href="./static/vendor/flatpickr/flatpickr.min.css">
-  <link rel="stylesheet" href="./static/css/app.css">
+  <title>Orbit · Satellite imagery · HexGuard Security</title>
+  <meta name="description" content="Explore Planet satellite imagery, compare scenes and track changes across dates with Orbit by HexGuard Security.">
+  <link rel="icon" href="/static/orbit.svg">
+  <link rel="stylesheet" href="/static/vendor/leaflet/leaflet.css">
+  <link rel="stylesheet" href="/static/vendor/leaflet-draw/leaflet.draw.css">
+  <link rel="stylesheet" href="/static/vendor/flatpickr/flatpickr.min.css">
+  <link rel="stylesheet" href="/static/css/app.css">
 </head>
 <body>
   <header>
-    <div id="logo"><img src="./static/orbit.svg" alt="">Orbit</div>
+    <div id="logo"><img src="/static/orbit.svg" alt="">Orbit</div>
     <span class="byline">HexGuard Security</span>
-    <nav aria-label="Viewer mode">
-      {% if published %}
-      <a href="https://github.com/seedon198/orbit">GitHub ↗</a>
-      <a href="https://github.com/seedon198/orbit#run-orbit-locally">Run locally ↗</a>
-      {% else %}
-      <a href="/" {{ 'aria-current=page' if not demo }}>Planet search</a>
-      <a href="/?demo=1" {{ 'aria-current=page' if demo }}>Demo replay</a>
-      {% endif %}
+    <nav aria-label="Orbit">
+      <a href="/" aria-current="page">Planet search</a>
+      <a href="https://hexguard.net/research/orbit/" target="_blank" rel="noreferrer">
+        Field guide
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 13 13 3M4 3h9v9"/></svg>
+      </a>
     </nav>
   </header>
 
-  <section id="top-bar" aria-label="Search filters" class="live-only">
+  <section id="top-bar" aria-label="Search filters">
     <div id="source-dropdown">
       <span class="caption">Source</span>
       <button id="source-toggle" aria-expanded="false" aria-controls="source-popover">
@@ -78,24 +70,9 @@
   </section>
 
   <main>
-    {% if demo %}
-    <aside class="story">
-      <div class="kicker">Case study</div>
-      <h1>Aral Sea</h1>
-      <p class="years">2000 — 2018</p>
-      <p>Follow the retreat of the shoreline across ten August observations. The yellow outline marks the lake’s approximate extent in 1960.</p>
-      <p>Compare 2000 and 2014. Watch the eastern basin dry out, then step forward to see water return.</p>
-      <dl>
-        <dt>Platform</dt><dd>Terra</dd>
-        <dt>Instrument</dt><dd>MODIS</dd>
-        <dt>Interval</dt><dd>2 years</dd>
-      </dl>
-      <a href="https://science.nasa.gov/earth/earth-observatory/world-of-change/aral-sea/" target="_blank" rel="noreferrer">NASA Earth Observatory ↗</a>
-    </aside>
-    {% endif %}
     <section id="viewport" aria-label="Imagery viewer">
-      <div id="map" aria-label="{{ 'Aral Sea image' if demo else 'Search map' }}"></div>
-      <div id="draw-tools" class="live-only" role="group" aria-label="Draw an area">
+      <div id="map" aria-label="Search map"></div>
+      <div id="draw-tools" role="group" aria-label="Draw an area">
         {% for mode, label, icon in [
           ('polygon','Draw polygon','M5 6L18 3L21 15L10 21L3 15Z'),
           ('rectangle','Draw rectangle','M3 5H21V19H3Z'),
@@ -107,22 +84,24 @@
         </button>
         {% endfor %}
       </div>
-      {% if demo %}
-      <button id="fit" title="Reset zoom">Fit image</button>
-      {% endif %}
     </section>
 
     <aside id="results-panel" aria-label="Scenes">
       <div id="results-header">
         <span id="results-count" aria-live="polite">Scenes</span>
-        <button id="sort-toggle" class="live-only" title="Change sort order">Recent ▾</button>
-        {% if demo %}<a href="https://science.nasa.gov/earth/earth-observatory/world-of-change/aral-sea/" target="_blank" rel="noreferrer">Aral Sea ↗</a>{% endif %}
+        <button id="sort-toggle" title="Change sort order">Recent ▾</button>
       </div>
+      <section id="area-details" aria-label="Search area" hidden>
+        <span class="kicker">Search area</span>
+        <dl>
+          <dt>Northwest</dt><dd id="area-nw"></dd>
+          <dt>Southeast</dt><dd id="area-se"></dd>
+        </dl>
+      </section>
       <div id="results-warning" role="status" hidden></div>
       <div id="results-list">
         <div id="results-empty">
-          Pick a drawing tool on the left, mark an area, then select <strong>Search</strong>.
-          <a href="/?demo=1">Try the demo without a key ↗</a>
+          Draw an area on the map, then select <strong>Search</strong> to find imagery.
         </div>
       </div>
     </aside>
@@ -132,7 +111,7 @@
     <div id="timeline-header">
       <span class="kicker">Timeline</span>
       <span id="timeline-info"></span>
-      <div id="timeline-legend" class="live-only">
+      <div id="timeline-legend">
         <span class="legend-item"><span class="legend-dot skysat"></span>SkySat</span>
         <span class="legend-item"><span class="legend-dot other"></span>Other</span>
       </div>
@@ -174,13 +153,12 @@
     </div>
   </section>
   <div id="toast" role="status"></div>
-  <script src="./static/vendor/leaflet/leaflet.js"></script>
-  <script src="./static/vendor/leaflet-draw/leaflet.draw.js"></script>
-  <script src="./static/vendor/flatpickr/flatpickr.min.js"></script>
-  <script src="./static/js/map.js"></script>
-  <script src="./static/js/search.js"></script>
-  <script src="./static/js/results.js"></script>
-  <script src="./static/js/timeline.js"></script>
-  {% if demo %}<script src="./static/js/demo.js"></script>{% endif %}
+  <script src="/static/vendor/leaflet/leaflet.js"></script>
+  <script src="/static/vendor/leaflet-draw/leaflet.draw.js"></script>
+  <script src="/static/vendor/flatpickr/flatpickr.min.js"></script>
+  <script src="/static/js/map.js"></script>
+  <script src="/static/js/search.js"></script>
+  <script src="/static/js/results.js"></script>
+  <script src="/static/js/timeline.js"></script>
 </body>
 </html>

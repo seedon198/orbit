@@ -1,6 +1,6 @@
 # Orbit field guide
 
-[Replay](https://seedon198.github.io/orbit/) · [Gallery](gallery.md) · [API and architecture](api.md) · [Data credits](credits.md) · [Release history](../CHANGELOG.md)
+[Illustrated guide](https://hexguard.net/research/orbit/) · [Gallery](gallery.md) · [API and architecture](api.md) · [Data credits](credits.md) · [Release history](../CHANGELOG.md)
 
 ## Installation
 
@@ -23,24 +23,24 @@ py -3.13 -m venv .venv
 .\.venv\Scripts\python.exe app.py
 ```
 
-Open [the local replay](http://127.0.0.1:5000/?demo=1). Use **Ctrl+C** in the terminal to stop Orbit. If port 5000 is in use, run `python -m flask --app app run --port 5050` with the virtual environment active and use [port 5050](http://127.0.0.1:5050/?demo=1).
+Open [Orbit](http://127.0.0.1:5000/). The viewer starts in pan mode and requests map tiles from OpenStreetMap. You can explore the map and draw a search area without a Planet key. Use **Ctrl+C** in the terminal to stop Orbit.
 
-## First replay
-
-The [online demo](https://seedon198.github.io/orbit/) and local replay share ten Terra MODIS images. A good first comparison is the South Aral Sea.
-
-1. Press **First date** to show August 2000. Locate the water east of the long island.
-2. Choose **2014-08-19** in the scene list. Follow the same stretch of shoreline using the yellow 1960 outline as a reference.
-3. Press **Last date** for August 2018. Press **Play** to restart from 2000. Speed buttons change the delay between frames.
-4. Zoom in and pan across the selected image. **Fit image** restores the full frame.
-
-These are published illustrations in pixel coordinates. Their scale bars and outlines are part of the original images. They cannot supply a search polygon or precise area measurements. Read [NASA’s account of the water diversions and changing lake levels](https://science.nasa.gov/earth/earth-observatory/world-of-change/aral-sea/).
+If port 5000 is busy, run `python -m flask --app app run --port 5050` with the virtual environment active and open [port 5050](http://127.0.0.1:5050/).
 
 ## Set up live search
 
-Use your own [Planet credentials](https://docs.planet.com/develop/authentication/). In the repository root, copy `.env.example` to `.env` once, replace the placeholder, and restart the server. An existing environment variable takes precedence over the file. Keep the key out of shell history, issue reports and screenshots.
+Use your own [Planet credentials](https://docs.planet.com/develop/authentication/). In the repository root, copy `.env.example` to `.env` once, replace the placeholder with your key, and restart the server. An existing environment variable takes precedence over the file. Keep the key out of shell history, issue reports and screenshots.
 
-The local [search screen](http://127.0.0.1:5000/) starts in pan mode. Basemap requests begin when you open this screen. Search submits your drawn geometry to Planet. The public demo has no key field and no Planet backend.
+### First search
+
+1. Zoom in on a small area, such as the harbour in Cannes, France. Choose **Draw rectangle** and drag across the area.
+2. Open **Source** and choose **PlanetScope** if your account has access. Set the date range to August 1–31, 2025 and **Max cloud** to 20%.
+3. Select **Search** to send the geometry and filters to Planet. If no scenes match, increase the cloud limit or widen the date range and search again.
+4. Select a scene and adjust **Overlay opacity** to compare it with the map. If results cover multiple dates, press **Play** or use the arrow keys on the timeline to step through them.
+
+See the [viewer screenshots](gallery.md) or try a similar search with the [local API](api.md#search-example).
+
+### Drawing tools
 
 | Tool | Gesture |
 | --- | --- |
@@ -81,6 +81,6 @@ The legacy entries are kept for compatibility. They are off by default and may b
 | Some dates missing | A source may have more than 250 matches. Search a narrower window. |
 | Preview appears but tiles fail | Check scene coverage, account permissions and zoom level. A match can overlap only part of the view. |
 | Rate limited or timeout | Pause playback and wait before retrying a smaller search. |
-| Blank map | Check access to tile.openstreetmap.org. The local replay works without a basemap. |
+| Blank map | Check that your browser can reach `tile.openstreetmap.org` and reload the viewer. |
 
 For additional help, use [Discussions](https://github.com/seedon198/orbit/discussions). Keep private coordinates and credentials out of public posts.

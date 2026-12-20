@@ -5,8 +5,8 @@ message: "Cite Orbit when describing your workflow. Credit image providers separ
 authors:
   - family-names: "D'Souza"
     given-names: "Adlin Seedon"
-version: "1.1.0"
+version: "1.2.0"
 date-released: "2026-12-20"
 repository-code: "https://github.com/seedon198/orbit"
-url: "https://seedon198.github.io/orbit/"
+url: "https://hexguard.net/research/orbit/"
 license: MIT

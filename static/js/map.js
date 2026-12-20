@@ -31,37 +31,38 @@
     return { type: "Polygon", coordinates: [coords] };
   }
 
-  const isDemo = document.documentElement.classList.contains("demo");
   const outline = { color: "#ff5a1f", weight: 2, fillOpacity: 0.12 };
   let map, drawnLayer, tileLayer, drawHandler;
 
   function init() {
-    const options = isDemo
-      ? { crs: L.CRS.Simple, minZoom: -4, maxZoom: 3, zoomSnap: 0.1 }
-      : { minZoom: 2, maxZoom: 22, maxBounds: [[-85.06, -180], [85.06, 180]] };
-    map = L.map("map", { ...options, zoomControl: false });
-    if (!isDemo) {
-      map.setView([20, 0], 3);
-      L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-        className: "basemap",
-        attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>',
-        maxNativeZoom: 19,
-        maxZoom: 22,
-        noWrap: true,
-      }).addTo(map);
-      map.on(L.Draw.Event.CREATED, onDraw);
-      map.on(L.Draw.Event.DRAWSTOP, function () {
-        drawHandler = null;
-        highlightMode("pan");
-      });
-      document.querySelectorAll(".draw-btn").forEach(function (btn) {
-        btn.addEventListener("click", function () {
-          if (btn.dataset.mode === "clear") clearDraw();
-          else setDrawMode(btn.classList.contains("active") ? "pan" : btn.dataset.mode);
-        });
-      });
+    map = L.map("map", {
+      minZoom: 2,
+      maxZoom: 22,
+      maxBounds: [[-85.06, -180], [85.06, 180]],
+      zoomControl: false,
+    });
+    map.setView([20, 0], 3);
+    // The mobile result strip changes map height as searches complete.
+    new ResizeObserver(() => map.invalidateSize()).observe(map.getContainer());
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      className: "basemap",
+      attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>',
+      maxNativeZoom: 19,
+      maxZoom: 22,
+      noWrap: true,
+    }).addTo(map);
+    map.on(L.Draw.Event.CREATED, onDraw);
+    map.on(L.Draw.Event.DRAWSTOP, function () {
+      drawHandler = null;
       highlightMode("pan");
-    }
+    });
+    document.querySelectorAll(".draw-btn").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        if (btn.dataset.mode === "clear") clearDraw();
+        else setDrawMode(btn.classList.contains("active") ? "pan" : btn.dataset.mode);
+      });
+    });
+    highlightMode("pan");
     L.control.zoom({ position: "topleft" }).addTo(map);
   }
 
@@ -75,7 +76,7 @@
 
   function setDrawMode(mode) {
     if (drawHandler) drawHandler.disable();
-    if (mode === "pan" || isDemo) return;
+    if (mode === "pan") return;
 
     const options = { shapeOptions: { ...outline } };
     if (mode === "polygon") {
@@ -141,20 +142,17 @@
     // Keep the previous area and results if the new drawing was cancelled.
     if (drawnLayer) map.removeLayer(drawnLayer);
     drawnLayer = layer.setStyle(outline).addTo(map);
-    window.MapModule.onGeometryReady(geometry);
+    window.MapModule.onGeometryReady(geometry, layer.getBounds());
   }
 
   function setTileLayer(tileUrl, opacity = 0.8) {
     if (tileLayer) map.removeLayer(tileLayer);
     tileLayer = null;
-    if (typeof tileUrl !== "string") return;
+    if (typeof tileUrl !== "string" || !tileUrl.startsWith("/api/tiles/")) return;
 
-    if (isDemo && tileUrl.startsWith("./static/demo/")) {
-      tileLayer = L.imageOverlay(tileUrl, window.demoBounds, { opacity });
-    } else if (!isDemo && tileUrl.startsWith("/api/tiles/")) {
-      tileLayer = L.tileLayer(tileUrl, { opacity, maxZoom: 22, noWrap: true, attribution: "© Planet" });
-    } else return;
-
+    tileLayer = L.tileLayer(tileUrl, {
+      opacity, maxZoom: 22, noWrap: true, attribution: "© Planet",
+    });
     const layer = tileLayer;
     layer.once("tileerror error", function () {
       if (tileLayer === layer) window.ResultsModule.onTileError();
@@ -168,7 +166,6 @@
 
   window.MapModule = {
     get map() { return map; },
-    isDemo,
     init,
     setDrawMode,
     clearDraw,

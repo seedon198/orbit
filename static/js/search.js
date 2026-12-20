@@ -11,7 +11,6 @@
     sortMode: "recent",
     speed: 1,
     currentOpacity: 0.8,
-    setResults,
   };
 
   window.showToast = function (message) {
@@ -117,12 +116,23 @@
       setBusy(false);
     }
     setResults([], [], window.AppState.geometry
-      ? "Click Search to find imagery for this area."
-      : "Draw an area and click Search to find imagery.");
+      ? "Select Search to find scenes within these bounds."
+      : "Draw an area on the map, then select Search to find imagery.");
   }
 
-  window.MapModule.onGeometryReady = function (geometry) {
+  function coordinates(point) {
+    const lat = Math.abs(point.lat).toFixed(4) + (point.lat < 0 ? "°S" : "°N");
+    const lon = Math.abs(point.lng).toFixed(4) + (point.lng < 0 ? "°W" : "°E");
+    return lat + "  " + lon;
+  }
+
+  window.MapModule.onGeometryReady = function (geometry, bounds) {
     window.AppState.geometry = geometry;
+    document.getElementById("area-details").hidden = !bounds;
+    if (bounds) {
+      document.getElementById("area-nw").textContent = coordinates(bounds.getNorthWest());
+      document.getElementById("area-se").textContent = coordinates(bounds.getSouthEast());
+    }
     filtersChanged();
   };
 

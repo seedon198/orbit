@@ -135,7 +135,7 @@
   function togglePlay() {
     if (timer !== null) return stopPlay();
     if (dates.length < 2) return;
-    // Searches open on the newest date. Replay should start from the beginning.
+    // Searches open on the newest date. Play from the beginning.
     if (current < 0 || current === dates.length - 1) jumpToDateIdx(0);
     setPlaying(true);
     scheduleNext();

@@ -86,11 +86,16 @@ def check_viewer(page):
     page.route("**/*", mock)
     page.goto(URL)
     page.evaluate("document.fonts.ready")
+    expect(page.get_by_role("link", name="Field guide")).to_have_attribute(
+        "href", "https://hexguard.net/research/orbit/"
+    )
     clear = page.locator("[data-mode=clear]")
     for mode in ["polygon", "circle", "marker", "rectangle"]:
         draw_area(page, mode)
+        expect(page.locator("#area-details")).to_be_visible()
         if mode != "rectangle":
             clear.click()
+            expect(page.locator("#area-details")).to_be_hidden()
             assert page.evaluate("AppState.geometry") is None
 
     search = page.locator("#search-btn")
@@ -126,6 +131,10 @@ def check_viewer(page):
     page.locator('[data-speed="4"]').click()
     expect(selected).to_have_attribute("data-index", "1")
     expect(play).to_have_attribute("aria-label", "Play")
+    page.locator("#calendar-btn").click()
+    expect(page.locator(".flatpickr-calendar.open")).to_be_visible()
+    page.keyboard.press("Escape")
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
 
     search.click()
     expect(page.locator("#results-empty")).to_have_text("Sample search error.")
@@ -142,44 +151,10 @@ def check_viewer(page):
     assert not errors, errors
 
 
-def check_demo(page, url):
-    errors = []
-
-    def local_assets_only(route):
-        target = urlsplit(route.request.url)
-        if target.netloc != urlsplit(url).netloc or "/api/" in target.path:
-            errors.append(route.request.url)
-            route.abort()
-        else:
-            route.continue_()
-
-    page.on("pageerror", lambda error: errors.append(str(error)))
-    page.route("**/*", local_assets_only)
-    page.goto(url)
-    expect(page.locator(".result-card")).to_have_count(10)
-    expect(page.locator("#current-date-display")).to_have_text("2018-08-21")
-    page.locator("#btn-first").click()
-    expect(page.locator("#current-date-display")).to_have_text("2000-08-25")
-    for _ in range(10):
-        expect(page.locator(".leaflet-image-layer")).to_have_js_property(
-            "naturalWidth", 720
-        )
-        page.locator("#slider-track").press("ArrowRight")
-    expect(page.locator("#current-date-display")).to_have_text("2018-08-21")
-    page.locator("#calendar-btn").click()
-    expect(page.locator(".flatpickr-calendar.open")).to_be_visible()
-    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
-    assert not errors, errors
-
-
 if __name__ == "__main__":
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch(channel=os.getenv("ORBIT_CHANNEL"))
         check_viewer(browser.new_page(viewport={"width": 1440, "height": 900}))
-        check_demo(
-            browser.new_page(viewport={"width": 390, "height": 844}), URL + "?demo=1"
-        )
-        if demo_url := os.getenv("PAGES_URL"):
-            check_demo(browser.new_page(), demo_url)
+        check_viewer(browser.new_page(viewport={"width": 390, "height": 844}))
         browser.close()
-    print("Viewer and replay checks passed.")
+    print("Planet viewer checks passed on desktop and mobile layouts.")

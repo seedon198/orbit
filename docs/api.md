@@ -1,11 +1,10 @@
 # Local API and data flow
 
-![Orbit requests basemap tiles from OpenStreetMap in the browser and contacts Planet through Flask](brand/flow.svg)
+![The browser loads basemap tiles from OpenStreetMap. Flask sends authenticated searches and image requests to Planet.](brand/flow.svg)
 
 Run [Orbit locally](README.md#installation) before using these routes. Flask serves one trusted user on `127.0.0.1:5000`. It has no login or per-user authorization. Keep it off shared networks.
 
 - `GET /` renders the search viewer. Leaflet requests tiles directly from OpenStreetMap. The server waits for a search before contacting Planet.
-- `GET /?demo=1` loads the bundled NASA frames. The [Pages build](../scripts/build_demo.py) renders this view with local assets and links to the repository in place of live controls.
 - `POST /api/search` checks the input, looks up available item types and sends one [Planet quick search](https://docs.planet.com/develop/apis/data/item-search/) per available source. The browser receives scene metadata and local preview URLs.
 
 ## Search example

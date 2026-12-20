@@ -16,5 +16,5 @@ Report against the latest 1.x release or the current main branch. Earlier snapsh
 
 - Keep the service on loopback. Anyone able to use the local API can make requests with the server’s Planet account. Do not forward the port, run a public tunnel or enable Flask debug mode.
 - Keep `.env` outside version control. Remove private coordinates, scene identifiers, URLs, logs and browser request headers before sharing a reproduction.
-- Opening the search map reveals tile coordinates to OpenStreetMap. Submitting a search sends geometry and filters to Planet. The replay uses only local assets once installed.
+- Opening the search map reveals tile coordinates to OpenStreetMap. Submitting a search sends geometry and filters to Planet. Loading previews sends the selected scene identifiers and tile requests through the local server to Planet.
 - Review the [data flow](docs/api.md) before using sensitive locations. Browser history, developer tools and local server output may retain request details.
