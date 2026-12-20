@@ -4,6 +4,7 @@ import os
 import re
 from datetime import datetime
 from math import isfinite
+from typing import ClassVar
 
 import requests
 from requests.auth import HTTPBasicAuth
@@ -18,11 +19,31 @@ TIMEOUT = (5, 20)  # connection, read (seconds)
 
 
 class PlanetError(Exception):
-    """Message and HTTP status safe to return to the local client."""
+    """Internal details stay in the exception. Only return a fixed status message."""
+
+    public_messages: ClassVar[dict[int, str]] = {
+        400: "Check the selected sources, filters and area size.",
+        403: "Planet denied access. Check your API key and account permissions.",
+        404: "Planet image unavailable.",
+        429: "Planet rate limit reached. Try again later.",
+        502: "Could not load a valid response from Planet. Try again later.",
+        503: "Set PLANET_API_KEY in .env and restart Orbit.",
+        504: "Planet timed out. Try again later.",
+    }
+
+    @property
+    def public_message(self):
+        return self.public_messages.get(self.status, self.public_messages[502])
 
     def __init__(self, message, status=502):
         super().__init__(message)
         self.status = status
+
+
+class UnavailableSources(PlanetError):
+    @property
+    def public_message(self):
+        return "No selected sources are available for this account."
 
 
 def _request(method, url, **kwargs):
@@ -176,7 +197,7 @@ def search_all(geometry, item_types, date_from, date_to, cloud_max):
     results = []
     warnings = []
     succeeded = False
-    last_error = PlanetError("No selected sources are available for this account.", 400)
+    last_error = UnavailableSources("No matching catalog items.", 400)
     for item_type in item_types:
         if item_type not in available:
             warnings.append(f"{item_type} is unavailable for this account.")
@@ -187,7 +208,7 @@ def search_all(geometry, item_types, date_from, date_to, cloud_max):
             )
         except PlanetError as error:
             last_error = error
-            warnings.append(f"{item_type} search failed. {error}")
+            warnings.append(f"{item_type} search failed. {error.public_message}")
             continue
         succeeded = True
         results.extend(scenes)

@@ -6,6 +6,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#000000">
   <title>Orbit · {{ 'Aral Sea replay' if demo else 'Satellite imagery' }} · HexGuard Security</title>
+  {% if published %}
+  <meta name="description" content="Replay the changing Aral Sea with Orbit by HexGuard Security. Compare ten Terra MODIS observations from NASA Earth Observatory, 2000–2018.">
+  <meta property="og:title" content="Orbit · Aral Sea replay">
+  <meta property="og:image" content="https://raw.githubusercontent.com/seedon198/orbit/main/docs/brand/social.png">
+  <meta property="og:image:alt" content="Orbit satellite imagery explorer by HexGuard Security">
+  {% endif %}
   <link rel="icon" href="./static/orbit.svg">
   <link rel="stylesheet" href="./static/vendor/leaflet/leaflet.css">
   <link rel="stylesheet" href="./static/vendor/leaflet-draw/leaflet.draw.css">

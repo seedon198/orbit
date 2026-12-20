@@ -3,6 +3,7 @@ import json
 import pytest
 import requests
 
+import planet_client
 from app import app
 
 CATALOG = "https://api.planet.com/data/v1/item-types"
@@ -239,3 +240,21 @@ def test_rejects_external_hosts_and_cross_site_fetches(client, planet_http):
     )
     assert resp.status_code == 403
     assert not planet_http.calls
+
+
+@pytest.mark.parametrize("partial", [True, False])
+def test_internal_error_text_never_reaches_client(
+    client, monkeypatch, planet_http, partial
+):
+    def fake_search(item_type, *args):
+        if item_type == "PSScene":
+            return [], False
+        raise planet_client.PlanetError("private diagnostic detail", 429)
+
+    sources = ["SkySatCollect", "PSScene"] if partial else ["SkySatCollect"]
+    planet_http.get(CATALOG, json={"item_types": [{"id": t} for t in sources]})
+    monkeypatch.setattr(planet_client, "_search_item_type", fake_search)
+    resp = client.post("/api/search", json={**PAYLOAD, "item_types": sources})
+    assert resp.status_code == (200 if partial else 429)
+    assert b"private diagnostic" not in resp.data
+    assert b"rate limit" in resp.data

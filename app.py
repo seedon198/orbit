@@ -48,7 +48,7 @@ def too_large(_):
 
 @app.errorhandler(planet_client.PlanetError)
 def planet_error(error):
-    return jsonify(error=str(error)), error.status
+    return jsonify(error=error.public_message), error.status
 
 
 @app.get("/")
